@@ -1,0 +1,281 @@
+wait("0.3")
+-- Services
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local TARGET_USERNAME = localPlayer.Name 
+local camera = Workspace.CurrentCamera
+
+-- State Management
+local isSpectating = false
+local originalCameraSubject = nil
+local renderConnection = nil
+local isGuiVisible = true 
+
+-- Create Main GUI Elements
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CustomSpectateGui_AbuNawaf"
+ScreenGui.ResetOnSpawn = false
+
+-- Protect GUI from detection/reset
+if syn and syn.protect_gui then
+    syn.protect_gui(ScreenGui)
+    ScreenGui.Parent = CoreGui
+elseif gethui then
+    ScreenGui.Parent = gethui()
+else
+    ScreenGui.Parent = localPlayer:WaitForChild("PlayerGui")
+end
+
+-----------------------------------------------------------
+-- [ نظام مفتاح التفعيل - KEY SYSTEM GUI ]
+-----------------------------------------------------------
+local KeyFrame = Instance.new("Frame")
+local KeyCorner = Instance.new("UICorner")
+local KeyStroke = Instance.new("UIStroke")
+local TitleLabel = Instance.new("TextLabel")
+local KeyTextBox = Instance.new("TextBox")
+local BoxCorner = Instance.new("UICorner")
+local BoxStroke = Instance.new("UIStroke")
+local CheckButton = Instance.new("TextButton")
+local BtnCorner = Instance.new("UICorner")
+
+-- إعدادات اللوحة الرئيسية لنظام المفتاح
+KeyFrame.Name = "KeySystemFrame"
+KeyFrame.Parent = ScreenGui
+KeyFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+KeyFrame.Position = UDim2.new(0.5, -150, 0.5, -100)
+KeyFrame.Size = UDim2.new(0, 300, 0, 180)
+KeyFrame.Active = true
+KeyFrame.Draggable = true -- إمكانية سحب اللوحة بالماوس
+
+KeyCorner.Parent = KeyFrame
+KeyCorner.CornerRadius = UDim.new(0, 12)
+
+KeyStroke.Parent = KeyFrame
+KeyStroke.Color = Color3.fromRGB(255, 255, 255)
+KeyStroke.Thickness = 2
+
+-- عنوان اللوحة
+TitleLabel.Parent = KeyFrame
+TitleLabel.BackgroundTransparency = 1
+TitleLabel.Position = UDim2.new(0, 0, 0, 15)
+TitleLabel.Size = UDim2.new(1, 0, 0, 30)
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.Text = "نظام التحقق من المفتاح"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleLabel.TextSize = 20
+
+-- خانة إدخال النص (المفتاح)
+KeyTextBox.Parent = KeyFrame
+KeyTextBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+KeyTextBox.Position = UDim2.new(0.5, -110, 0, 60)
+KeyTextBox.Size = UDim2.new(0, 220, 0, 40)
+KeyTextBox.Font = Enum.Font.SourceSans
+KeyTextBox.PlaceholderText = "أدخل المفتاح هنا..."
+KeyTextBox.Text = ""
+KeyTextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeyTextBox.TextSize = 16
+
+BoxCorner.Parent = KeyTextBox
+BoxCorner.CornerRadius = UDim.new(0, 6)
+BoxStroke.Parent = KeyTextBox
+BoxStroke.Color = Color3.fromRGB(60, 60, 60)
+
+-- زر التحقق والتفعيل
+CheckButton.Parent = KeyFrame
+CheckButton.BackgroundColor3 = Color3.fromRGB(254, 214, 0)
+CheckButton.Position = UDim2.new(0.5, -60, 0, 115)
+CheckButton.Size = UDim2.new(0, 120, 0, 40)
+CheckButton.Font = Enum.Font.SourceSansBold
+CheckButton.Text = "تفعيل"
+CheckButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+CheckButton.TextSize = 18
+
+BtnCorner.Parent = CheckButton
+BtnCorner.CornerRadius = UDim.new(0, 8)
+
+-----------------------------------------------------------
+-- [ عناصر السكربت الأصلي ] (تنشأ مخفية أولاً)
+-----------------------------------------------------------
+local ToggleButton = Instance.new("TextButton")
+local UICorner_Button = Instance.new("UICorner")
+local UIBorder_Button = Instance.new("UIStroke")
+
+ToggleButton.Name = "SpectateButton"
+ToggleButton.Parent = ScreenGui
+ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+ToggleButton.Position = UDim2.new(0, 20, 0, 20)
+ToggleButton.Size = UDim2.new(0, 150, 0, 45)
+ToggleButton.Font = Enum.Font.SourceSansBold
+ToggleButton.Text = "tik"
+ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleButton.TextSize = 18
+ToggleButton.Active = true
+ToggleButton.Visible = false -- مخفي حتى كتابة المفتاح
+
+UICorner_Button.Parent = ToggleButton
+UICorner_Button.CornerRadius = UDim.new(0, 10)
+
+UIBorder_Button.Parent = ToggleButton
+UIBorder_Button.Color = Color3.fromRGB(255, 255, 255)
+UIBorder_Button.Thickness = 2
+
+-- بقية الدوال الأصلية للسكربت
+local function createCustomNotification()
+    local sound = Instance.new("Sound")
+    sound.SoundId = "rbxassetid://4590662762"
+    sound.Volume = 1
+    sound.Parent = SoundService
+    sound:Play()
+    game:GetService("Debris"):AddItem(sound, 3)
+
+    local NotifFrame = Instance.new("Frame")
+    local NotifText = Instance.new("TextLabel")
+    local UICorner_Notif = Instance.new("UICorner")
+    local UIBorder_Notif = Instance.new("UIStroke")
+
+    NotifFrame.Name = "BottomCenteredNotification"
+    NotifFrame.Parent = ScreenGui
+    NotifFrame.BackgroundColor3 = Color3.fromRGB(254, 214, 0)
+    NotifFrame.Position = UDim2.new(0.5, -110, 0.85, -15)
+    NotifFrame.Size = UDim2.new(0, 220, 0, 35)
+    NotifFrame.BackgroundTransparency = 1
+    
+    UICorner_Notif.Parent = NotifFrame
+    UICorner_Notif.CornerRadius = UDim.new(0, 6)
+
+    UIBorder_Notif.Parent = NotifFrame
+    UIBorder_Notif.Color = Color3.fromRGB(0, 0, 0)
+    UIBorder_Notif.Thickness = 1
+    UIBorder_Notif.Transparency = 1
+
+    NotifText.Parent = NotifFrame
+    NotifText.BackgroundTransparency = 1
+    NotifText.Size = UDim2.new(1, 0, 1, 0)
+    NotifText.Font = Enum.Font.SourceSansBold
+    NotifText.Text = "تم تشغيل سكربت ابو نواف"
+    NotifText.TextColor3 = Color3.fromRGB(0, 0, 0)
+    NotifText.TextSize = 15
+    NotifText.TextTransparency = 1
+
+    TweenService:Create(NotifFrame, TweenInfo.new(0.3), {BackgroundTransparency = 0}):Play()
+    TweenService:Create(UIBorder_Notif, TweenInfo.new(0.3), {Transparency = 0}):Play()
+    TweenService:Create(NotifText, TweenInfo.new(0.3), {TextTransparency = 0}):Play()
+
+    task.wait(3)
+
+    local fadeOutFrame = TweenService:Create(NotifFrame, TweenInfo.new(0.3), {BackgroundTransparency = 1})
+    local fadeOutBorder = TweenService:Create(UIBorder_Notif, TweenInfo.new(0.3), {Transparency = 1})
+    local fadeOutText = TweenService:Create(NotifText, TweenInfo.new(0.3), {TextTransparency = 1})
+
+    fadeOutFrame:Play()
+    fadeOutBorder:Play()
+    fadeOutText:Play()
+
+    fadeOutFrame.Completed:Connect(function()
+        NotifFrame:Destroy()
+    end)
+end
+
+local function getTargetPlayer()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player.Name:lower() == TARGET_USERNAME:lower() then
+            return player
+        end
+    end
+    return nil
+end
+
+local function stopSpectating()
+    isSpectating = false
+    if renderConnection then
+        renderConnection:Disconnect()
+        renderConnection = nil
+    end
+    
+    camera.CameraType = Enum.CameraType.Custom
+    if localPlayer.Character and localPlayer.Character:FindFirstChildOfClass("Humanoid") then
+        camera.CameraSubject = localPlayer.Character:FindFirstChildOfClass("Humanoid")
+    end
+    
+    ToggleButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    ToggleButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    ToggleButton.Text = "tik"
+end
+
+local function startSpectating()
+    camera = Workspace.CurrentCamera
+    
+    local target = getTargetPlayer()
+    if not target then return end
+    
+    originalCameraSubject = camera.CameraSubject
+    isSpectating = true
+    
+    ToggleButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    ToggleButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+    ToggleButton.Text = "tik"
+
+    renderConnection = RunService.RenderStepped:Connect(function()
+        camera = Workspace.CurrentCamera
+        local currentTarget = getTargetPlayer()
+        if currentTarget and currentTarget.Character and currentTarget.Character:FindFirstChildOfClass("Humanoid") then
+            camera.CameraType = Enum.CameraType.Custom
+            if camera.CameraSubject ~= currentTarget.Character:FindFirstChildOfClass("Humanoid") then
+                camera.CameraSubject = currentTarget.Character:FindFirstChildOfClass("Humanoid")
+            end
+        else
+            task.wait(0.5)
+            if not getTargetPlayer() or not getTargetPlayer().Character then
+                stopSpectating()
+            end
+        end
+    end)
+end
+
+-- ربط العمليات بالزر الأصلي بعد تفعيله
+ToggleButton.MouseButton1Click:Connect(function()
+    if isSpectating then
+        stopSpectating()
+    else
+        startSpectating()
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.U and ToggleButton.Visible == true then
+        isGuiVisible = not isGuiVisible
+        ToggleButton.Visible = isGuiVisible
+    end
+end)
+
+-----------------------------------------------------------
+-- [ منطق فحص المفتاح والتحقق ]
+-----------------------------------------------------------
+CheckButton.MouseButton1Click:Connect(function()
+    if KeyTextBox.Text == "557" then
+        -- إذا كان المفتاح صحيحاً
+        KeyFrame:Destroy() -- تدمير لوحة المفتاح
+        ToggleButton.Visible = true -- إظهار زر التفعيل الأصلي
+        task.spawn(createCustomNotification) -- تشغيل الإشعار الأصلي للسكربت
+    else
+        -- إذا كان المفتاح خاطئاً
+        CheckButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        CheckButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+        CheckButton.Text = "مفتاح خاطئ!"
+        
+        task.wait(1.5)
+        -- إعادة الزر لشكلة الطبيعي للمحاولة مجدداً
+        CheckButton.BackgroundColor3 = Color3.fromRGB(254, 214, 0)
+        CheckButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+        CheckButton.Text = "تفعيل"
+    end
+end)
